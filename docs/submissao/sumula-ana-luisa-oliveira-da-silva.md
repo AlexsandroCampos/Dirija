@@ -30,7 +30,7 @@ NADA A DECLARAR.
 ## 3) Contribuições à Ciência (Científicas, Tecnológicas ou de Inovação)
 
 1. CAMPOS, A. S.; LIMA, M. S. P.; ALFRADIQUE, M. M.; SILVA, A. L. O.; MARCHESANO, G. **Dirija!**: MVP de plataforma web para busca e reserva de aulas práticas de direção com instrutores autônomos. São Paulo, 2026. Software (ASP.NET Core 8, EF Core, SQLite), não registrado.
-   *Justificativa:* é o ponto de partida do projeto. Participei do desenvolvimento do MVP. [Descrever sua parte, por exemplo: telas mobile, mapa e cartões de instrutores.] No projeto, sou responsável pela interface e pelo painel do instrutor (A4) e pelos testes de usabilidade (A6).
+   *Justificativa:* é o ponto de partida do projeto. Participei do desenvolvimento do MVP. [Descrever sua parte, por exemplo: telas mobile, mapa e cartões de instrutores.] No projeto, sou responsável pela interface e pela agenda do instrutor (A4) e pelos testes de usabilidade (A6).
 2. CAMPOS, A. S.; LIMA, M. S. P.; ALFRADIQUE, M. M.; SILVA, A. L. O.; MARCHESANO, G. **Avaliação de protótipo de telas da plataforma Dirija!** São Paulo, 2026. Relatório técnico interno (questionário com 6 respondentes).
    *Justificativa:* [confirmar sua participação no teste.] O teste identificou os problemas de leitura do mapa, de informação nos cartões e de navegação do perfil que orientaram a interface do MVP (seção 4 do projeto).
 

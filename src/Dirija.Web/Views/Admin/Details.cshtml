@@ -21,7 +21,7 @@
     </div>
     <dl class="row small mt-3 mb-0">
         <dt class="col-5 col-sm-4">Credencial</dt><dd class="col-7 col-sm-8 fw-semibold">@i.DetranCredential</dd>
-        <dt class="col-5 col-sm-4">CPF</dt><dd class="col-7 col-sm-8">@Documents.MaskCpf(i.Cpf) <span class="text-muted-dj">(dígitos verificadores conferidos; não prova a titularidade)</span></dd>
+        <dt class="col-5 col-sm-4">CPF</dt><dd class="col-7 col-sm-8">@Documents.MaskCpf(i.Cpf)@if (!string.IsNullOrEmpty(i.Cpf)) {<span class="text-muted-dj"> (dígitos verificadores conferidos; não prova a titularidade)</span>}</dd>
         <dt class="col-5 col-sm-4">Nascimento</dt><dd class="col-7 col-sm-8">@(i.BirthDate is { } b ? $"{b:dd/MM/yyyy} ({Documents.AgeOn(b, DateOnly.FromDateTime(DateTime.Today))} anos)" : "não informado")</dd>
         <dt class="col-5 col-sm-4">Categorias</dt><dd class="col-7 col-sm-8">@Ui.Categories(i.Categories)</dd>
         <dt class="col-5 col-sm-4">Preço por aula</dt><dd class="col-7 col-sm-8">@Ui.Money(i.PricePerLesson)</dd>

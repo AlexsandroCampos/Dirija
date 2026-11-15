@@ -30,7 +30,7 @@ NADA A DECLARAR.
 ## 3) Contribuições à Ciência (Científicas, Tecnológicas ou de Inovação)
 
 1. CAMPOS, A. S.; LIMA, M. S. P.; ALFRADIQUE, M. M.; SILVA, A. L. O.; MARCHESANO, G. **Dirija!**: MVP de plataforma web para busca e reserva de aulas práticas de direção com instrutores autônomos. São Paulo, 2026. Software (ASP.NET Core 8, EF Core, SQLite), não registrado.
-   *Justificativa:* é o ponto de partida do projeto. Projetei a arquitetura em camadas e implementei a persistência com Entity Framework Core, o controle de concorrência otimista por coluna de versão, o bloqueio do horário por 10 minutos e os testes automatizados (63 aprovados), incluindo o teste com 50 reservas simultâneas do mesmo horário, em que apenas uma é aceita.
+   *Justificativa:* é o ponto de partida do projeto. Projetei a arquitetura em camadas e implementei a persistência com Entity Framework Core, o controle de concorrência otimista por coluna de versão, o bloqueio do horário por 10 minutos e os testes automatizados (135 aprovados), incluindo o teste com 50 reservas simultâneas do mesmo horário, em que apenas uma é aceita.
 2. CAMPOS, A. S.; LIMA, M. S. P.; ALFRADIQUE, M. M.; SILVA, A. L. O.; MARCHESANO, G. **Avaliação de protótipo de telas da plataforma Dirija!** São Paulo, 2026. Relatório técnico interno (questionário com 6 respondentes).
    *Justificativa:* identificou os problemas de leitura do mapa, de informação nos cartões e de navegação do perfil que orientaram a interface do MVP (seção 4 do projeto).
 

@@ -49,7 +49,7 @@ Status: **confirmada** (dados conferidos na fonte), **corrigida** (existia, com 
 
 | Participação de São Paulo nas novas CNHs | "Quase ⅓" das emissões (dados Senatran) | Fonte secundária (mesma matéria do Poder360) | link da primeira linha |
 
-**Pendência:** não foi encontrado número oficial anual por estado (SP). As projeções da seção 7 usam 2,7 mi × 30% ≈ 810 mil por ano, com base no "quase ⅓" do Poder360, e deixam a premissa explícita na Tabela 9.
+**Pendência:** não foi encontrado número oficial anual por estado (SP). As projeções da seção 7 usam 2,7 mi × 30% ≈ 810 mil por ano, com base no "quase ⅓" do Poder360, e deixam a premissa explícita na Tabela 10.
 
 ## 5. Normas FAPESP (vigentes a partir de 15/09/2026)
 
@@ -83,7 +83,7 @@ Fonte: https://fapesp.br/pipe/normas/ e https://fapesp.br/rt
 1. Acessar https://busca.inpi.gov.br/pePI/ → Patentes → Pesquisa avançada.
 2. Buscar no Resumo: `instrutor E (aula OU aulas) E (agendamento OU reserva)`; depois `autoescola`; depois `(marketplace OU intermediação) E (aula OU instrutor)`.
 3. Filtrar pela IPC G06Q 10/02 (reservas) e G09B 19/16 (ensino de condução de veículos).
-4. Anotar número, título, situação e data de cada resultado e incluir na Tabela 5 do projeto (e na seção 12b).
+4. Anotar número, título, situação e data de cada resultado e incluir na Tabela 6 do projeto (e na seção 12b).
 5. Em Marcas, pesquisar "DIRIJA" nas classes 9, 35, 41 e 42 antes do pedido de registro.
    - **Feito em 01/11/2026 (pesquisa básica, termo "Dirija!"): nenhum resultado** (print enviado pela equipe; base atualizada até 27/10/2026). Falta repetir pelo radical "DIRIJA".
 
@@ -104,20 +104,31 @@ As funcionalidades listadas são as divulgadas nos sites, sem teste de uso.
 
 ## 8. Consistência documento × código
 
-Cada afirmação de "resultado preliminar" do projeto foi ligada ao código ou teste que a comprova (branch `docs/pipe-v2`, igual a `feat/sqlite`, commit 48d1c2d). Contagem de testes conferida com `dotnet test -c Release` em 01/11/2026: **63 aprovados, 0 falhas**.
+Cada afirmação de "resultado preliminar" do projeto foi ligada ao código ou teste que a comprova (branch `main`, a partir do commit b1810cf, que inclui os perfis de instrutor e administrador). Contagem de testes conferida com `dotnet test -c Release`: **135 aprovados, 0 falhas** (a versão anterior desta tabela, do commit 48d1c2d, tinha 63).
 
 | Afirmação no documento | Evidência |
 |---|---|
 | Busca em mapa (Leaflet/OpenStreetMap) com filtros de bairro, raio, categoria, preço, nota e ordenação | `src/Dirija.Web/Controllers/SearchApiController.cs`, `wwwroot/js/search-map.js`, `Views/Shared/_LeafletHead.cshtml`; testes `SearchTests.*`, `IntegrationTests.SearchApi_ReturnsFilteredJson` |
 | Pré-filtro geográfico por "quadrado" de lat/lng no banco + distância exata (Haversine) | `Core/Services/InstructorSearchService.cs`, `Infrastructure/Persistence/Repositories.cs` (`FindVerifiedCandidatesAsync`), índice em `DirijaDbContext.cs`; testes `GeoTests.*`, `Search_RespectsRadius` |
-| Só instrutores marcados como verificados aparecem | `FindVerifiedCandidatesAsync`; teste `Search_NeverListsUnverifiedInstructors` |
-| Perfil do instrutor com agenda de 7 dias | `Controllers/InstructorsController.cs`, `Views/Instructors/Details.cshtml`; teste `InstructorDetails_ValidAndInvalidIds` |
+| Só instrutores aprovados aparecem na busca | `FindApprovedCandidatesAsync` (`Status == Approved`); testes `Search_NeverListsUnverifiedInstructors`, `PendingInstructor_CannotBeBooked`, `Approve_MakesTheInstructorAppearInTheSearch` |
+| Perfil do instrutor com agenda paginada por semana | `Controllers/InstructorsController.cs` (janela de `Agenda:WindowDays` = 60 dias para instrutores com conta; 14 dias para os de exemplo, `SeedData.DaysAhead`), `Views/Instructors/Details.cshtml`; teste `InstructorDetails_ValidAndInvalidIds` |
 | Bloqueio do horário por 10 minutos durante o checkout | `Core/Services/BookingService.cs` (`HoldSlotAsync`), `appsettings.json` (`Booking:HoldMinutes`); testes `HoldSlot_*`, `HoldSlot_AfterHoldExpires_SlotIsFreeAgain` |
 | Controle de concorrência otimista (coluna `Version`) | `Core/Entities/Entities.cs` (`IVersioned`), `DirijaDbContext.cs` (`IsConcurrencyToken`, `BumpVersions`); teste `HoldSlot_StaleCopyOfSlot_IsRejectedByConcurrencyToken` |
 | 50 reservas simultâneas no mesmo horário → 1 sucesso, em arquivo SQLite real | teste `HoldSlot_ConcurrentAttemptsOnRealFile_OnlyOneSucceeds` |
 | Taxa da plataforma de 15% (split simulado) | `BookingService.CalculateSplit`, `appsettings.json`; teste `Split_UsesConfiguredTakeRate` |
 | Pagamento **simulado** (PIX fictício; cartão validado por Luhn, só os 4 últimos dígitos guardados) | `Controllers/BookingsController.cs` (`Pay`, `ValidateCard`); testes `Pay_WithInvalidCard_ShowsErrorsAndDoesNotEchoCardNumber`, `Smoke_FullStudentFlow_*` |
 | Minhas aulas (próximas/histórico) e cancelamento que libera o horário | `BookingsController.Index`/`Cancel`; testes `Cancel_*` |
+| Cancelamento pelo aluno: reembolso (simulado) integral com 24 h ou mais; sem reembolso depois; antecedência mínima de 6 h para reservar | `BookingService` (`Booking:MinNoticeHours`); testes `CancellationTests.Student_24HoursOrMoreBefore_*`, `Student_LessThan24HoursBefore_*`, `Hold_SoonerThanMinimumNotice_IsRefused` |
+| Cancelamento pelo instrutor com motivo obrigatório; aluno recebe reembolso integral e vê o motivo | testes `Instructor_Cancels_StudentGetsFullRefundAndReason_SlotStaysBlocked`, `Instructor_CannotCancelAnotherInstructorsLesson_NorWithoutReason` |
+| Área do instrutor: disponibilidade semanal que gera os horários dos próximos 60 dias, bloqueios de período e de horário, horários extras | `Controllers/InstructorAreaController.cs`, `Core/Services/AvailabilityService.cs` (`WindowDays`, `SyncAsync`); testes `AvailabilityTests.*` (ex.: `SaveWeekly_RegeneratesFreeSlots_ButKeepsBookedLessons`, `ExtraSlot_OnSunday_IsBookable_AndCannotBeDuplicated`) |
+| Bloqueio que alcança aula reservada não a cancela; o instrutor vê as aulas afetadas | `AvailabilityService`; teste `TimeOff_KeepsBookedLessons_AndListsThemAsAffected` |
+| Bloqueio do instrutor e reserva do aluno no mesmo instante: só um vence | teste `BlockAndReserveAtTheSameMoment_OnlyOneWins`; sincronizações concorrentes não duplicam horários (`ConcurrentSyncsOnRealFile_NeverDuplicateSlots`, índice único `InstructorId + Start`) |
+| Cadastro de aluno e de instrutor; admin só por configuração | `Core/Services/AccountService.cs`, `Controllers/AccountController.cs`; testes `AccountTests.*`, `SignUp_CannotCreateAnAdmin`, `Register_AsAdmin_IsNeverAllowed`, `AdminFromConfiguration_CanLogIn_*` |
+| Cadastro do instrutor: CPF com dígitos verificadores e único, idade mínima de 21 anos, credencial só com dígitos (5 a 15) | `Core/Services/InstructorProfileService.cs` (`MinAge`, `MinCredentialDigits`), `Core/Services/Documents.cs` (`IsValidCpf`); testes `Submit_InvalidCpf_IsRejected`, `Submit_CpfAlreadyUsedByAnotherInstructor_IsRejected`, `Submit_StoresCpfAsDigits_AndRequiresMinimumAge`, `Submit_CredentialMustBeDigitsOfAllowedLength` |
+| Aprovação manual pelo administrador, motivo obrigatório na recusa; mudar credencial, categorias ou CPF volta para análise | `Controllers/AdminController.cs`, `InstructorProfileService`; testes `Reject_RequiresAReason_AndTheInstructorCanResubmit`, `Approved_ChangingCredentialOrCategories_GoesBackToReview_ButPriceDoesNot`, `Approved_ChangingCpf_GoesBackToReview`, `Admin_ApprovesPendingInstructor_ThenStudentsFindHim` |
+| Cada perfil só acessa as próprias páginas | `[Authorize(Roles = ...)]` nos controllers; testes `EachProfile_IsDeniedTheOtherProfilesPages`, `Login_SendsEachProfileToItsStartPage` |
+| Telefone do aluno visível ao instrutor só em aulas confirmadas | teste `Instructor_Agenda_ShowsTheBookedStudent_AndLessonsShowContact` |
+| Bloqueio de login após 5 senhas erradas, por 15 minutos | `PasswordAuthService.MaxFailedAttempts`; teste `Login_FiveWrongPasswords_LocksEvenTheRightPassword_For15Minutes` |
 | Avaliação de 1 a 5 com recálculo da média | `BookingService.AddReviewAsync`; testes `AddReview_*` |
 | Login por cookie, senha com hash PBKDF2 | `Controllers/AccountController.cs`, `Infrastructure/Identity/PasswordAuthService.cs`; testes `AuthServiceTests.*`, `Seed_StoresPasswordsAsHash` |
 | Persistência SQLite com EF Core, datas em UTC, dados sobrevivem ao reinício | `Infrastructure/DependencyInjection.cs`, `DirijaDbContext.ApplyUtcConverters`, `Persistence/Migrations`; testes `PersistenceTests.*`, `Restart_KeepsReservationsAndDoesNotReseed`, `Seed_SlotsAreUtcAndBetween8And17InSaoPaulo` |
@@ -128,15 +139,17 @@ Cada afirmação de "resultado preliminar" do projeto foi ligada ao código ou t
 | Cartão com nota, nº de avaliações, aulas dadas, distância e bairro (Tabela 3) | `search-map.js` (`buildCard`) |
 | Perfil com histórico, métodos de pagamento, preferências (só visuais) e Sair | `Views/Profile/Index.cshtml` (switches com `disabled`) |
 | "Minhas aulas" com abas Próximas e Histórico | `Views/Bookings/Index.cshtml` |
-| 13 instrutores de exemplo, 12 verificados | `Infrastructure/Seed/SeedData.cs` |
+| 13 instrutores de exemplo, 12 aprovados e 1 em análise (Tiago Ramos) | `Infrastructure/Seed/SeedData.cs`; testes `Seed_HasAtLeastTwelveVerifiedInstructorsWithFreeSlots`, `Seed_CreatesDemoInstructorPendingAndAdminAccounts` |
 | Preço médio de R$ 90 usado na seção 7 | Mediana dos preços dos 12 verificados em `SeedData.cs` = R$ 89 (faixa R$ 70 a R$ 130), arredondada para R$ 90 |
-| Telas da Figura 1 | Capturas do MVP em Release, porta 5299, banco temporário, 390 × 844 px |
+| Telas da Figura 1 | Capturas do MVP em Release, porta 5301, banco temporário, 390 × 844 px: (a) aluno@, (b) instrutor@ (Carlos Mendes), (c) admin@ na análise do cadastro pendente (id 13) |
 
 **Afirmações reescritas para não prometer o que o MVP não tem:**
-- "Credencial verificada": no MVP é um campo do cadastro de exemplo, sem consulta a órgão nenhum. O projeto passa a falar em *verificação documental* como atividade futura.
+- "Credencial verificada": a credencial é conferida manualmente pela equipe na aprovação; não há envio de documentos nem consulta ao Detran. O texto diz "credencial conferida pela equipe" e trata a *verificação documental* como trabalho futuro.
+- CPF: a checagem é só dos dígitos verificadores e da unicidade; não prova que o CPF existe ou pertence à pessoa.
 - Latência abaixo de 300 ms: **não medida** no MVP; aparece só como meta.
-- Painel do instrutor, cadastro de usuários, PostgreSQL/PostGIS, gateway de pagamento e notificações: aparecem só como trabalho futuro. Gateway e notificações ficaram fora da Fase 1.
-- "Gerenciamos sua agenda" (slides para instrutores): o MVP não tem lado do instrutor; não é usado no texto.
+- Área do instrutor e cadastro de usuários: **já existem** no MVP. Na Fase 1, a A4 testa a agenda com instrutores reais e ajusta a interface; não constrói o painel.
+- PostgreSQL/PostGIS: trabalho da Fase 1. Gateway de pagamento, notificações, recuperação de senha e exclusão de conta: fora da Fase 1.
+- "Gerenciamos sua agenda" (slides para instrutores): o MVP só publica e protege a agenda; não há lembretes nem gestão financeira. A frase não é usada no texto.
 
 **Divergências que exigiriam mudar código:** nenhuma. Todas foram resolvidas ajustando o texto.
 

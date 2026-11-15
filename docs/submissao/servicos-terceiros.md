@@ -2,7 +2,7 @@
 
 Exigência: Normas PIPE 8.1 c, c.1, c.2 e c.7 e 9.2.1 e. Para **cada** serviço, anexar: (1) proposta comercial do prestador com detalhamento do serviço, valor e entregáveis; (2) qualificação do prestador (localização, nº de colaboradores, data de constituição, tempo de mercado, principais clientes, experiência no serviço); (3) justificativa da escolha frente a outros fornecedores. A propriedade intelectual resultante deve ser da empresa (c.6).
 
-Os valores abaixo são os da Tabela 11 do projeto. Os campos `[ ]` só podem ser preenchidos com a proposta real do fornecedor.
+Os valores abaixo são os da Tabela 12 do projeto. Os campos `[ ]` só podem ser preenchidos com a proposta real do fornecedor.
 
 ## Resumo
 
@@ -31,7 +31,7 @@ Provedores de nuvem não emitem proposta comercial personalizada para valores pe
 
 - Contratante: Dirija Tecnologia Ltda. (a constituir).
 - Objeto: avaliação heurística (heurísticas de Nielsen) e de acessibilidade (WCAG 2.2, nível AA) da interface web mobile da plataforma Dirija!, por 3 avaliadores sem participação no desenvolvimento.
-- Escopo: fluxos de busca em mapa, perfil do instrutor, reserva, pagamento simulado, Minhas aulas, avaliação e painel do instrutor; em 3 aparelhos (Android de entrada, Android intermediário, iPhone).
+- Escopo: fluxos de busca em mapa, perfil do instrutor, reserva, pagamento simulado, Minhas aulas, avaliação e área do instrutor (agenda, disponibilidade e bloqueios); em 3 aparelhos (Android de entrada, Android intermediário, iPhone).
 - Esforço: 3 avaliadores × 8 h, mais consolidação.
 - Entregáveis: relatório com problemas encontrados, heurística violada, gravidade (escala de 0 a 4) e recomendação; reunião de apresentação.
 - Prazo: mês 7, antes da segunda rodada de testes com alunos.

@@ -16,13 +16,13 @@ Exigência: Normas PIPE 9.2.1 l. O modelo oficial é baixado no SAGe; este texto
 - Ambientes de nuvem contratados com recursos do projeto (serviço de terceiros).
 
 ## 3. Serviços de apoio à P&D
-- Repositório Git com o código-fonte do MVP e 63 testes automatizados.
+- Repositório Git com o código-fonte do MVP e 135 testes automatizados.
 - Ferramentas gratuitas ou livres: .NET 8, Entity Framework Core, PostgreSQL/PostGIS, Leaflet/OpenStreetMap, Bootstrap.
 
 ## 4. Apoio administrativo e técnico
 - Gestão administrativa e financeira: Alexsandro de Souza Campos (sócio administrador).
 - Contabilidade: [escritório contábil a contratar pela empresa, sem recursos da FAPESP].
-- Não há empregados. Todo o pessoal do projeto é composto pelos cinco sócios (Tabela 12 do projeto).
+- Não há empregados. Todo o pessoal do projeto é composto pelos cinco sócios (Tabela 13 do projeto).
 
 ## 5. Compromissos da Empresa Sede
 A empresa garante, durante os 9 meses do projeto: a dedicação de 24 h/semana do Pesquisador Responsável e de 10 h/semana de cada colaborador; o acesso às instalações e equipamentos acima; a guarda do código-fonte em repositório de acesso restrito; e a titularidade da propriedade intelectual resultante do projeto.

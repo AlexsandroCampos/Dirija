@@ -12,7 +12,7 @@ A Resolução CONTRAN nº 1.020, de 1º de dezembro de 2025, acabou com a obriga
 
 A Dirija Tecnologia Ltda. (empresa a constituir) propõe estudar dois problemas técnicos dessa intermediação. O primeiro é a busca por proximidade: listar, com baixa latência, os instrutores cuja área de atendimento cobre o endereço do aluno, aplicando filtros de categoria, preço e nota. O segundo é a reserva concorrente: impedir que dois alunos reservem o mesmo horário de um instrutor, mesmo quando as tentativas chegam ao mesmo tempo, sem bloquear o sistema para os demais usuários.
 
-A equipe já construiu um produto mínimo viável (MVP) em ASP.NET Core 8 com banco SQLite. O MVP cobre o fluxo do aluno: busca em mapa, perfil do instrutor com agenda, bloqueio do horário por 10 minutos, pagamento simulado, cancelamento e avaliação. Há 63 testes automatizados aprovados, entre eles um teste em que 50 alunos tentam reservar o mesmo horário ao mesmo tempo e apenas um consegue. A Fase 1 vai levar essas soluções para PostgreSQL/PostGIS, comparar estratégias de indexação espacial e de controle de concorrência sob carga, criar um painel mínimo para o instrutor cadastrar a disponibilidade e avaliar a usabilidade com alunos e instrutores reais.
+A equipe já construiu um produto mínimo viável (MVP) em ASP.NET Core 8 com banco SQLite, com três perfis. O aluno cria a conta, busca no mapa, reserva um horário (bloqueado por 10 minutos durante o pagamento simulado), cancela e avalia. O instrutor se cadastra, informa a disponibilidade semanal, bloqueia exceções e acompanha as aulas. O administrador aprova ou recusa cada cadastro de instrutor. Há 135 testes automatizados aprovados, entre eles um em que 50 alunos tentam reservar o mesmo horário ao mesmo tempo e apenas um consegue. A Fase 1 vai levar essas soluções para PostgreSQL/PostGIS, comparar estratégias de indexação espacial e de controle de concorrência sob carga e avaliar a usabilidade com alunos e instrutores reais.
 
 As metas são: tempo de resposta da busca no percentil 95 abaixo de 300 ms com 10 mil instrutores cadastrados, nenhuma reserva duplicada nos testes de carga, pelo menos 80% de sucesso nas tarefas de busca e reserva e nota média de pelo menos 70 no questionário SUS. O projeto também vai testar com instrutores a aceitação da taxa de 15% por aula.
 
@@ -27,7 +27,7 @@ O projeto dura 9 meses e solicita R$ 31.850,00 para serviços de nuvem, testes d
 
 1. **Busca por proximidade.** Comparar a estratégia atual do MVP (pré-filtro por retângulo de latitude e longitude no banco, seguido do cálculo exato da distância pela fórmula de Haversine) com as consultas espaciais do PostGIS com índice GiST (`ST_DWithin` e ordenação por vizinho mais próximo). A comparação usará bases sintéticas de 1 mil, 10 mil e 100 mil instrutores e medirá latência e exatidão do resultado.
 2. **Reserva sem conflito.** Comparar três estratégias para garantir que um horário tenha no máximo uma reserva ativa: controle otimista por versão (já usado no MVP), bloqueio pessimista (`SELECT ... FOR UPDATE`) e restrição de exclusão sobre intervalos de tempo no PostgreSQL. A comparação será feita sob carga, com muitos alunos disputando os mesmos horários.
-3. **Disponibilidade do instrutor.** Construir um painel mínimo em que o instrutor cadastre e bloqueie horários. É a parte que falta para que a agenda do MVP deixe de usar dados de exemplo.
+3. **Agenda do instrutor.** O MVP já tem um painel em que o instrutor informa a disponibilidade semanal e, por cima dela, bloqueia períodos (exame médico, folga) e abre horários extras. Falta saber se esse modelo cobre a rotina real de instrutores autônomos e se eles conseguem publicar a agenda sozinhos pelo celular.
 4. **Usabilidade.** Medir, com alunos e instrutores, a taxa de sucesso nas tarefas principais e a nota SUS, corrigindo os problemas encontrados entre as rodadas de teste.
 5. **Interesse do mercado.** Entrevistar instrutores credenciados e alunos para testar as premissas do modelo de negócio: taxa de 15% por aula, preço médio da aula e número de aulas por aluno.
 
@@ -37,7 +37,7 @@ O projeto dura 9 meses e solicita R$ 31.850,00 para serviços de nuvem, testes d
 | 1 | Exatidão: instrutores dentro do raio que deixam de aparecer, e instrutores fora do raio que aparecem | Coberta por testes unitários com dados de exemplo | 0 omissões e 0 inclusões indevidas; diferença de distância ≤ 0,5% em relação ao cálculo geodésico do PostGIS |
 | 2 | Reservas duplicadas para o mesmo horário | 0 em 50 tentativas simultâneas (SQLite) | 0 em todos os testes de carga com até 500 usuários virtuais (PostgreSQL) |
 | 2 | Vazão e latência p95 da reserva sob disputa | Não medidas | Relatório comparativo das três estratégias |
-| 3 | Instrutor consegue publicar sua agenda sem ajuda | Não existe (agenda gerada por dados de exemplo) | ≥ 80% dos instrutores testados |
+| 3 | Instrutor consegue publicar sua agenda sem ajuda | Painel implementado; não testado com instrutores | ≥ 80% dos instrutores testados |
 | 4 | Sucesso nas tarefas de busca e reserva, sem ajuda | Protótipo de telas avaliado por 6 alunos | ≥ 80% |
 | 4 | Nota SUS média (0 a 100) | Não aplicada | ≥ 70 |
 | 5 | Instrutores que aceitam a taxa de 15% | Não testado | Resultado registrado; a premissa é revista se menos da metade aceitar |
@@ -84,13 +84,25 @@ A primeira foi um teste de protótipo de telas com 6 respondentes, todos estudan
 
 Tabela 3 — Achados do teste de protótipo (6 respondentes) e mudanças feitas no MVP.
 
-A segunda foi o próprio MVP (Figura 1 e Figura 2), com dados fictícios de 13 instrutores em bairros de São Paulo, dos quais 12 aparecem como verificados. O sistema tem busca em mapa (Leaflet com OpenStreetMap) com filtros de bairro, raio, categoria, preço e nota, e lista apenas instrutores marcados como verificados. O perfil do instrutor mostra a agenda dos próximos 7 dias. Ao escolher um horário, o sistema o bloqueia por 10 minutos enquanto o aluno paga. O pagamento é simulado: o PIX é fictício e o cartão passa apenas pela verificação de Luhn, com apenas os 4 últimos dígitos guardados. A taxa de 15% é calculada e registrada em cada reserva. O aluno pode cancelar, o que libera o horário, e avaliar a aula concluída com nota de 1 a 5.
+A segunda foi o próprio MVP (Figuras 1 e 2), com três perfis de acesso (Tabela 4) e dados fictícios de 13 instrutores em bairros de São Paulo.
 
-Os dados ficam em SQLite com Entity Framework Core. Cada horário tem uma coluna de versão usada no controle otimista. As senhas são guardadas com hash PBKDF2 e as datas em UTC. Os 63 testes automatizados (unitários e de integração) passam. Um deles cria um banco SQLite em arquivo, dispara 50 tentativas simultâneas de reserva do mesmo horário e confirma que apenas uma é aceita. O MVP não tem painel do instrutor, cadastro de novos usuários, pagamento real nem consulta automática de credenciais. A marcação de "verificado" é um campo dos dados de exemplo.
+| Perfil | O que o MVP permite |
+| :---- | :---- |
+| Aluno | Criar conta; buscar no mapa (Leaflet com OpenStreetMap) por bairro, raio, categoria, preço e nota; ver o perfil e a agenda do instrutor semana a semana, até 60 dias à frente; reservar com pelo menos 6 horas de antecedência; pagar (simulado); cancelar; avaliar a aula concluída com nota de 1 a 5 |
+| Instrutor | Criar conta e enviar os dados profissionais (CPF, data de nascimento, número da credencial, categorias, preço, veículo e ponto de encontro marcado no mapa); informar a disponibilidade semanal; bloquear períodos e horários avulsos; abrir horários extras; ver as aulas reservadas, com o telefone do aluno; cancelar uma aula informando o motivo |
+| Administrador | Ver os cadastros pendentes, aprovados e recusados; aprovar ou recusar, com motivo obrigatório na recusa |
+
+Tabela 4 — Funcionalidades do MVP por perfil.
+
+Só instrutores aprovados aparecem na busca, e a distância é medida a partir do ponto de encontro. A disponibilidade semanal gera os horários dos próximos 60 dias. Um bloqueio que alcança aulas já reservadas não cancela nada sozinho: o instrutor vê as aulas afetadas e decide. Ao escolher um horário, o sistema o bloqueia por 10 minutos enquanto o aluno paga. O pagamento é simulado: o PIX é fictício e o cartão passa apenas pela verificação de Luhn, com apenas os 4 últimos dígitos guardados. A taxa de 15% é calculada e registrada em cada reserva. Se o aluno cancelar com 24 horas ou mais de antecedência, o reembolso (simulado) é integral; depois disso, não há reembolso. Se o instrutor cancelar, o aluno recebe reembolso integral e vê o motivo.
+
+Os dados ficam em SQLite com Entity Framework Core. Cada horário tem uma coluna de versão usada no controle otimista, e um índice único impede dois horários iguais do mesmo instrutor. As senhas são guardadas com hash PBKDF2, a conta é bloqueada por 15 minutos após 5 senhas erradas, e cada perfil só acessa as próprias telas. As datas ficam em UTC. Os 135 testes automatizados (unitários e de integração) passam. Um deles cria um banco SQLite em arquivo, dispara 50 tentativas simultâneas de reserva do mesmo horário e confirma que apenas uma é aceita; outro confirma que um bloqueio e uma reserva simultâneos do mesmo horário nunca valem os dois.
+
+O MVP tem limites conhecidos. A aprovação do instrutor é manual: o CPF passa pela checagem dos dígitos verificadores e deve ser único, há idade mínima de 21 anos, mas não há envio de documentos nem consulta a órgão de trânsito. Por isso a tela diz "credencial conferida pela equipe", e não "verificada no Detran". Também não há pagamento real, notificações por e-mail ou WhatsApp, recuperação de senha nem exclusão de conta.
 
 ![Figura 1](figuras/fig1-telas-mvp.png)
 
-Figura 1 — Telas do MVP em celular (390 × 844 px): (a) busca em mapa, com um marcador de preço por instrutor; (b) agenda do instrutor, com os horários livres; (c) pagamento simulado, com o horário bloqueado por 10 minutos e a taxa de 15% discriminada. Dados fictícios.
+Figura 1 — Telas do MVP em celular (390 × 844 px): (a) busca do aluno em mapa, com um marcador de preço por instrutor; (b) agenda do instrutor, com uma aula reservada e os horários livres; (c) análise de um cadastro de instrutor pelo administrador, antes da aprovação. Dados fictícios.
 
 ![Figura 2](figuras/fig2-fluxo-aluno.png)
 
@@ -101,7 +113,7 @@ Figura 2 — Fluxo do aluno implementado no MVP. O horário fica bloqueado por 1
 | 5 \- Competidores, Propriedade Intelectual e Liberdade de Operação |
 | :---- |
 
-**Competidores.** A Tabela 4 resume as soluções encontradas. O concorrente mais importante é o próprio aplicativo oficial CNH do Brasil, gratuito e com cadastro dos instrutores feito pelo governo. Nas fontes consultadas, ele oferece busca por localização, avaliações, contato por WhatsApp e credencial digital do instrutor, mas não oferece reserva de horário nem pagamento. A Dirija! não compete com o aplicativo oficial na descoberta do instrutor. A proposta é cuidar da etapa seguinte: agenda publicada, reserva sem conflito, pagamento e histórico das aulas.
+**Competidores.** A Tabela 5 resume as soluções encontradas. O concorrente mais importante é o próprio aplicativo oficial CNH do Brasil, gratuito e com cadastro dos instrutores feito pelo governo. Nas fontes consultadas, ele oferece busca por localização, avaliações, contato por WhatsApp e credencial digital do instrutor, mas não oferece reserva de horário nem pagamento. A Dirija! não compete com o aplicativo oficial na descoberta do instrutor. A proposta é cuidar da etapa seguinte: agenda publicada, reserva sem conflito, pagamento e histórico das aulas.
 
 | Solução | Tipo | O que oferece (segundo a fonte) | Diferença em relação à Dirija! |
 | :---- | :---- | :---- | :---- |
@@ -114,11 +126,11 @@ Figura 2 — Fluxo do aluno implementado no MVP. O horário fica bloqueado por 1
 | EzLicence | Marketplace (Reino Unido/Austrália) | Comparação de instrutores por região, preço, avaliações e disponibilidade | Modelo próximo, fora do Brasil |
 | DriveInstruct | Software (Reino Unido) | Agenda do instrutor e busca por região | Fora do Brasil |
 
-Tabela 4 — Soluções concorrentes. Informações retiradas dos sites e de notícias oficiais em 01/11/2026, sem teste de uso.
+Tabela 5 — Soluções concorrentes. Informações retiradas dos sites e de notícias oficiais em 01/11/2026, sem teste de uso.
 
 A existência do CNH Prime e do EzLicence mostra que a ideia de reservar aulas com instrutores não é nova. O que o projeto pretende demonstrar é uma execução medida: reserva sem duplicidade sob carga, busca rápida e usabilidade validada com o público de São Paulo. Os riscos competitivos são o governo acrescentar agendamento ao aplicativo oficial e um concorrente com mais capital ocupar o mercado antes. O risco regulatório é a ADI 7978, que pode restringir a atuação dos autônomos. Por isso a Fase 1 tem custo baixo e termina com uma decisão de continuar ou não, baseada nos indicadores da Tabela 1.
 
-**Propriedade intelectual.** A busca preliminar foi feita no Google Patents em 01/11/2026, com quatro combinações de termos (Tabela 5).
+**Propriedade intelectual.** A busca preliminar foi feita no Google Patents em 01/11/2026, com quatro combinações de termos (Tabela 6).
 
 | Busca | Termos | Escopo | Resultados | Documentos mais próximos |
 | :---- | :---- | :---- | :---- | :---- |
@@ -127,7 +139,7 @@ A existência do CNH Prime e do EzLicence mostra que a ideia de reservar aulas c
 | 3 | (instrutor) (aula OR aulas) (agendamento OR reserva) | Brasil | 4 | Nenhum sobre instrução de trânsito |
 | 4 | ("double booking") (prevent OR prevention) ("time slot") (concurrent OR concurrency) | Mundial | 34 | US20240221041A1 (plataforma genérica de oferta e venda de serviços e de tempo; abandonado; família só nos EUA, Europa e PCT, sem Brasil) |
 
-Tabela 5 — Busca preliminar de patentes (Google Patents, 01/11/2026).
+Tabela 6 — Busca preliminar de patentes (Google Patents, 01/11/2026).
 
 **Liberdade de operação.** Não foram identificadas patentes impeditivas com efeito no Brasil na busca realizada em 01/11/2026. O documento mais próximo é o pedido canadense CA3179758A1, que descreve um aplicativo em que o aluno escolhe instrutores por proximidade e avaliações, vê a disponibilidade e paga pela aula. Ele confirma o interesse no tema, mas ainda é um pedido pendente e só tem efeito no Canadá. Os demais documentos tratam de outros problemas (aulas teóricas on-line, sensores no veículo, dados para seguradoras) ou estão extintos ou abandonados. Nenhum tem família no Brasil, e uma patente só vale no território onde foi concedida. Além disso, a Lei nº 9.279/1996, art. 10, não considera invenção os métodos comerciais nem os programas de computador em si. As técnicas usadas no projeto (índices R-tree/GiST, controle otimista e pessimista) são descritas na literatura há décadas e estão implementadas em software livre (PostgreSQL, PostGIS). Esta é uma busca preliminar, não um parecer de liberdade de operação. A busca na base do INPI, nas classes G06Q 10/02 (reservas) e G09B 19/16 (ensino de condução de veículos), será feita na atividade A7, e o resultado será incluído no relatório da Fase 1.
 
@@ -146,42 +158,43 @@ Tabela 5 — Busca preliminar de patentes (Google Patents, 01/11/2026).
 
 ![Figura 3](figuras/fig3-arquitetura.png)
 
-Figura 3 — Arquitetura em camadas do MVP. Em verde, o que já existe; tracejado, o que a Fase 1 acrescenta (painel do instrutor, PostgreSQL/PostGIS e testes de carga em nuvem).
+Figura 3 — Arquitetura em camadas do MVP. Em verde, o que já existe (inclusive as áreas do instrutor e do administrador); tracejado, o que a Fase 1 acrescenta (PostgreSQL/PostGIS e testes de carga em nuvem).
 
-*Método experimental.* Os experimentos A2 e A3 seguem o mesmo roteiro: (1) gerar uma base sintética com instrutores distribuídos pelos bairros de São Paulo e horários para 14 dias; (2) rodar cada estratégia na mesma máquina de nuvem, com o mesmo volume de dados; (3) repetir cada medição pelo menos 5 vezes e registrar mediana e percentil 95; (4) comparar com a meta e registrar o resultado no relatório da atividade. Nos testes de reserva, um verificador independente consulta o banco ao fim de cada rodada e conta os horários com mais de uma reserva ativa. A exatidão da busca é medida comparando o resultado de cada estratégia com o cálculo de distância geodésica do PostGIS (`ST_Distance` sobre o tipo `geography`), tomado como referência.
+*Método experimental.* Os experimentos A2 e A3 seguem o mesmo roteiro: (1) gerar uma base sintética com instrutores distribuídos pelos bairros de São Paulo e horários para 60 dias, a mesma janela usada pelo MVP; (2) rodar cada estratégia na mesma máquina de nuvem, com o mesmo volume de dados; (3) repetir cada medição pelo menos 5 vezes e registrar mediana e percentil 95; (4) comparar com a meta e registrar o resultado no relatório da atividade. Nos testes de reserva, um verificador independente consulta o banco ao fim de cada rodada e conta os horários com mais de uma reserva ativa. A exatidão da busca é medida comparando o resultado de cada estratégia com o cálculo de distância geodésica do PostGIS (`ST_Distance` sobre o tipo `geography`), tomado como referência.
 
 *Avaliação com usuários.* Os testes de usabilidade (A6) usam roteiros de tarefas ("encontre um instrutor de categoria B a até 5 km e reserve uma aula no sábado"), com observação e registro de sucesso, tempo e erros, seguidos do questionário SUS. Serão duas rodadas com pelo menos 10 alunos cada e uma rodada com pelo menos 5 instrutores. Antes da segunda rodada, uma avaliação heurística (NIELSEN, 1993) será feita por especialistas externos. Os participantes assinam termo de consentimento, e os dados pessoais são anonimizados conforme a LGPD.
 
 *Validação de mercado.* Entrevistas semiestruturadas com pelo menos 15 instrutores credenciados e 30 alunos sobre preço da aula, número de aulas, forma de pagamento e aceitação da taxa de 15%.
 
-**c) Atividades.** A Tabela 6 mostra o que já existe no MVP e o que a Fase 1 prevê. A Tabela 7 descreve as atividades, a incerteza que cada uma ataca e o responsável.
+**c) Atividades.** A Tabela 7 mostra o que já existe no MVP e o que a Fase 1 prevê. A Tabela 8 descreve as atividades, a incerteza que cada uma ataca e o responsável.
 
 | Funcionalidade | Implementado no MVP | Previsto na Fase 1 | Fora da Fase 1 |
 | :---- | :---- | :---- | :---- |
 | Busca em mapa com filtros | Sim (SQLite, retângulo + Haversine) | PostGIS com índice GiST; medição de latência | — |
 | Agenda e reserva | Sim (bloqueio de 10 min, controle otimista) | Comparação de três estratégias sob carga | — |
-| Cadastro de disponibilidade pelo instrutor | Não (agenda gerada por dados de exemplo) | Painel mínimo: cadastrar e bloquear horários | Relatórios para o instrutor |
-| Cadastro de novos usuários | Não (usuários de exemplo) | Cadastro de aluno e instrutor | — |
-| Verificação da credencial | Campo nos dados de exemplo | Conferência manual de documento pela equipe | Consulta automática a órgão de trânsito |
+| Agenda do instrutor | Sim (disponibilidade semanal, bloqueios, horários extras; janela de 60 dias) | Teste com instrutores e ajustes a partir dos resultados | Prazos configuráveis por instrutor; relatórios |
+| Cadastro de usuários | Sim (aluno e instrutor; admin criado por configuração) | Teste com usuários | Recuperação de senha e confirmação de e-mail |
+| Verificação do instrutor | Aprovação manual pelo admin; CPF com dígitos verificadores e único; idade mínima de 21 anos | Conferência manual de documento enviado pelo instrutor | Consulta automática a órgão de trânsito |
+| Cancelamento | Sim (aluno: reembolso integral até 24 h antes; instrutor: com motivo e reembolso integral) | Validar a regra nas entrevistas (A6) | Remarcação; tratamento de faltas |
 | Pagamento | Simulado (PIX fictício; cartão validado por Luhn) | Continua simulado | Gateway de pagamento real |
 | Notificações | Preferências apenas visuais | — | Lembretes por e-mail ou WhatsApp |
 | Avaliação da aula | Sim (nota de 1 a 5, recálculo da média) | Teste com usuários | — |
 
-Tabela 6 — Funcionalidades implementadas no MVP e previstas na Fase 1.
+Tabela 7 — Funcionalidades implementadas no MVP e previstas na Fase 1.
 
 | Atividade | Incerteza a vencer | Experimento ou entrega | Responsável | Meses |
 | :---- | :---- | :---- | :---- | :---- |
-| A1. Modelo de dados e migração para PostgreSQL/PostGIS | O modelo atual (versão por horário, datas em UTC) funciona no PostgreSQL sem mudar as regras de negócio? | Migração; os 63 testes rodando nos dois bancos; gerador de base sintética | Alexsandro | 1–2 |
+| A1. Modelo de dados e migração para PostgreSQL/PostGIS | O modelo atual (versão por horário, datas em UTC) funciona no PostgreSQL sem mudar as regras de negócio? | Migração; os 135 testes rodando nos dois bancos; gerador de base sintética | Alexsandro | 1–2 |
 | A2. Busca geoespacial | Até que volume a estratégia do MVP atende à meta? Quanto o índice GiST melhora? | Comparação retângulo + Haversine × `ST_DWithin` × vizinho mais próximo, com 1 mil, 10 mil e 100 mil instrutores | Matheus S. P. de Lima | 2–4 |
 | A3. Reserva concorrente | Qual estratégia mantém zero duplicidade com menor latência e menos rejeições quando muitos disputam o mesmo horário? | Comparação controle otimista × `SELECT ... FOR UPDATE` × restrição de exclusão sobre intervalos de tempo | Matheus M. Alfradique | 3–5 |
-| A4. Interface e painel do instrutor | O instrutor consegue publicar a agenda sozinho pelo celular? | Painel mínimo do instrutor; cadastro de usuários; ajustes de interface | Ana Luisa | 3–7 |
+| A4. Interface e agenda do instrutor | O modelo de disponibilidade semanal com exceções cobre a rotina real dos instrutores? Eles publicam a agenda sozinhos pelo celular? | Testes exploratórios com instrutores; ajustes da agenda, do cadastro e da interface mobile; versão usada em A6 | Ana Luisa | 3–7 |
 | A5. Testes de carga em nuvem | Os resultados de A2 e A3 se mantêm com tráfego realista em ambiente de nuvem? | Rodadas com até 500 usuários virtuais; relatório de desempenho | Matheus M. Alfradique e Alexsandro | 6–7 |
 | A6. Usabilidade e validação de mercado | Alunos e instrutores completam as tarefas? Aceitam a taxa de 15%? | Duas rodadas com alunos, uma com instrutores, avaliação heurística externa, entrevistas | Ana Luisa e Gabriel | 6–9 |
 | A7. Consolidação, aspectos jurídicos e propriedade intelectual | A operação é compatível com a Resolução 1.020/2025 e a LGPD? Há patentes no INPI que afetem a operação? | Termos de uso e política de privacidade; busca no INPI; pedido de marca; relatório final | Alexsandro (Gabriel no apoio) | 7–9 |
 
-Tabela 7 — Atividades, incertezas e responsáveis.
+Tabela 8 — Atividades, incertezas e responsáveis.
 
-*c.1)* A Tabela 7 não é uma especificação do produto. Ela lista o que ainda não se sabe: o volume a partir do qual a busca do MVP fica lenta, o comportamento de cada estratégia de reserva sob disputa e a aceitação de alunos e instrutores. Os experimentos foram escolhidos para responder a essas perguntas com números.
+*c.1)* A Tabela 8 não é uma especificação do produto. Ela lista o que ainda não se sabe: o volume a partir do qual a busca do MVP fica lenta, o comportamento de cada estratégia de reserva sob disputa e a aceitação de alunos e instrutores. Os experimentos foram escolhidos para responder a essas perguntas com números.
 
 **d) Cronograma com Métricas de Evolução.** A Figura 4 mostra o encadeamento das atividades. A2 depende da base sintética de A1. A5 repete em nuvem os melhores resultados de A2 e A3. A segunda rodada de A6 usa a versão corrigida após a primeira rodada e a avaliação heurística.
 
@@ -189,18 +202,18 @@ Tabela 7 — Atividades, incertezas e responsáveis.
 
 Figura 4 — Cronograma das atividades A1 a A7 nos 9 meses do projeto, com os marcos M1 a M6.
 
-**e) Entregáveis.** A Tabela 8 lista os marcos, os entregáveis e o critério de verificação de cada um.
+**e) Entregáveis.** A Tabela 9 lista os marcos, os entregáveis e o critério de verificação de cada um.
 
 | Marco | Mês | Entregável | Critério de verificação |
 | :---- | :---- | :---- | :---- |
-| M1 | 2 | E1. Sistema rodando em PostgreSQL/PostGIS e gerador de base sintética | 63 testes aprovados nos dois bancos |
+| M1 | 2 | E1. Sistema rodando em PostgreSQL/PostGIS e gerador de base sintética | 135 testes aprovados nos dois bancos |
 | M2 | 4 | E2. Relatório da busca geoespacial | Latência p95 e exatidão medidas para 1 mil, 10 mil e 100 mil instrutores; estratégia escolhida |
 | M3 | 5 | E3. Relatório da reserva concorrente | Zero duplicidade; vazão, latência e taxa de rejeição das três estratégias |
-| M4 | 7 | E4. Painel do instrutor e cadastro de usuários; E5. Relatório dos testes de carga em nuvem | Instrutor publica agenda em teste interno; p95 < 300 ms e zero duplicidade com até 500 usuários virtuais |
+| M4 | 7 | E4. Versão revisada da agenda do instrutor e da interface; E5. Relatório dos testes de carga em nuvem | Instrutores dos testes exploratórios publicam a agenda sem ajuda; p95 < 300 ms e zero duplicidade com até 500 usuários virtuais |
 | M5 | 8 | E6. Relatório de usabilidade (duas rodadas com alunos, uma com instrutores, avaliação heurística) | Taxa de sucesso e nota SUS comparadas às metas |
 | M6 | 9 | E7. Relatório de validação de mercado; E8. Termos de uso e política de privacidade; E9. Pedido de marca e relatório final | Documentos entregues; decisão sobre a Fase 2 com base na Tabela 1 |
 
-Tabela 8 — Marcos e entregáveis.
+Tabela 9 — Marcos e entregáveis.
 
 | 7 \- Potencial Comercial da Inovação |
 | :---- |
@@ -214,9 +227,9 @@ Tabela 8 — Marcos e entregáveis.
 - **Receita:** taxa de 15% sobre o valor de cada aula reservada, paga pelo instrutor. Um plano pago de destaque para instrutores é uma hipótese a testar em A6 e não entra nas projeções.
 - **Canais:** divulgação em grupos de instrutores formados no curso oficial, parcerias com universidades e redes sociais. O aplicativo oficial é tratado como canal de descoberta, não como concorrente a superar.
 - **Custos principais:** nuvem, taxas do meio de pagamento (a partir da Fase 2), atendimento e marketing.
-- **Concorrência:** ver Tabela 4.
+- **Concorrência:** ver Tabela 5.
 
-**Estimativas.** A Tabela 9 mostra as premissas e a Tabela 10, a projeção para cinco anos de operação comercial, contados a partir do fim do projeto. São dois cenários: conservador e base.
+**Estimativas.** A Tabela 10 mostra as premissas e a Tabela 11, a projeção para cinco anos de operação comercial, contados a partir do fim do projeto. São dois cenários: conservador e base.
 
 | Premissa | Valor | Origem |
 | :---- | :---- | :---- |
@@ -228,7 +241,7 @@ Tabela 8 — Marcos e entregáveis.
 | Alunos de SP que usam a plataforma | 0,2% → 1,0% (conservador); 0,5% → 3,0% (base), do ano 1 ao ano 5 | Hipótese da equipe |
 | Aulas por instrutor por ano pela plataforma | 300 (cerca de 6 por semana) | Hipótese da equipe; validar em A6 |
 
-Tabela 9 — Premissas das estimativas.
+Tabela 10 — Premissas das estimativas.
 
 | Indicador | Ano 1 | Ano 2 | Ano 3 | Ano 4 | Ano 5 |
 | :---- | ----: | ----: | ----: | ----: | ----: |
@@ -243,14 +256,14 @@ Tabela 9 — Premissas das estimativas.
 | Receita da plataforma (R$ mil) | 273 | 547 | 820 | 1.094 | 1.640 |
 | Instrutores ativos | 68 | 135 | 203 | 270 | 405 |
 
-Tabela 10 — Projeção de usuários e receita bruta (antes de impostos e taxas de pagamento).
+Tabela 11 — Projeção de usuários e receita bruta (antes de impostos e taxas de pagamento).
 
 No cenário conservador, a receita do quinto ano (R$ 328 mil) cobre uma operação enxuta, mas não remunera os sócios em tempo integral. O cenário base exige que cerca de 3% dos novos alunos paulistas usem a plataforma no quinto ano. Os dois cenários dependem da manutenção da Resolução 1.020/2025 e de o aplicativo oficial não passar a oferecer reserva e pagamento. A premissa mais incerta é o número de aulas por aluno, porque o mínimo legal é baixo. Por isso ela é testada em A6.
 
 | 8 \- Orçamento detalhado e justificado |
 | :---- |
 
-O orçamento segue as atividades da Tabela 7 e o cronograma da seção 11. Não são solicitadas bolsas: os cinco membros da equipe são sócios e graduandos, e a Bolsa de Pesquisa em Empresa exige graduação completa. O trabalho da equipe entra como contrapartida (seção 9c). Não há compra de licenças de software: todas as ferramentas usadas são livres ou gratuitas. A Reserva Técnica (Benefícios Complementares e Parcela para Custos de Infraestrutura Direta) é calculada pela FAPESP e não está incluída no total. As taxas do INPI para registro de marca e de programa de computador serão pagas com a Parcela para Custos de Infraestrutura Direta.
+O orçamento segue as atividades da Tabela 8 e o cronograma da seção 11. Não são solicitadas bolsas: os cinco membros da equipe são sócios e graduandos, e a Bolsa de Pesquisa em Empresa exige graduação completa. O trabalho da equipe entra como contrapartida (seção 9c). Não há compra de licenças de software: todas as ferramentas usadas são livres ou gratuitas. A Reserva Técnica (Benefícios Complementares e Parcela para Custos de Infraestrutura Direta) é calculada pela FAPESP e não está incluída no total. As taxas do INPI para registro de marca e de programa de computador serão pagas com a Parcela para Custos de Infraestrutura Direta.
 
 | Item | Natureza | Memória de cálculo | Atividades | Valor (R$) |
 | :---- | :---- | :---- | :---- | ----: |
@@ -262,13 +275,13 @@ O orçamento segue as atividades da Tabela 7 e o cronograma da seção 11. Não 
 | Linhas pré-pagas com plano de dados | Material de consumo | 3 linhas × R$ 50/mês × 9 meses, para testar a interface em rede móvel | A4, A6 | 1.350,00 |
 | **Total solicitado** | | | | **31.850,00** |
 
-Tabela 11 — Orçamento solicitado à FAPESP.
+Tabela 12 — Orçamento solicitado à FAPESP.
 
 **Justificativas.** A nuvem é necessária porque os experimentos A2, A3 e A5 precisam de máquinas iguais em todas as rodadas, o que não se consegue com os notebooks dos sócios. O provedor será escolhido entre os que oferecem PostgreSQL gerenciado com PostGIS; o valor mensal é uma estimativa feita nas calculadoras de preço dos provedores e será confirmado na submissão. O preço de US$ 0,15 por hora de usuário virtual é o do Azure Load Testing, e o câmbio de R$ 5,50 por dólar é uma premissa. A consultoria jurídica é o único item de consultoria (R$ 10.000, abaixo do limite de 10% do teto da Fase 1, que é de R$ 30.000); como depende da qualificação pessoal do advogado, ele entra na equipe com a função Consultor (seção 10). A avaliação heurística será contratada de uma empresa de UX, como serviço de pessoa jurídica. Nenhum dos dois serviços trata de atividade crítica da pesquisa. Cada serviço terá proposta comercial e qualificação do prestador anexadas à submissão. A avaliação heurística externa segue a recomendação de usar avaliadores que não participaram do desenvolvimento (NIELSEN, 1993). Os smartphones cobrem as faixas de aparelho mais comuns entre estudantes, porque o uso previsto é no celular. Os preços de material são estimativas de varejo e serão atualizados com orçamentos na submissão.
 
 **Itens pagos com a Parcela para Custos de Infraestrutura Direta.** Pedido de registro da marca "Dirija!" em duas classes (estimativa de R$ 440 por classe com desconto para microempresa, a confirmar na tabela de retribuições do INPI vigente) e pedido de registro do programa de computador (valor a confirmar na mesma tabela).
 
-**Contrapartida.** A Tabela 12 resume a contrapartida econômica da empresa. O valor-hora de R$ 50 é uma referência para desenvolvedor em início de carreira e serve apenas para expressar o esforço em reais. Os sócios não recebem salário do projeto.
+**Contrapartida.** A Tabela 13 resume a contrapartida econômica da empresa. O valor-hora de R$ 50 é uma referência para desenvolvedor em início de carreira e serve apenas para expressar o esforço em reais. Os sócios não recebem salário do projeto.
 
 | Membro | Horas/semana | Semanas | Horas | Valor-hora (R$) | Valor (R$) |
 | :---- | ----: | ----: | ----: | ----: | ----: |
@@ -279,20 +292,20 @@ Tabela 11 — Orçamento solicitado à FAPESP.
 | Gabriel Marchesano | 10 | 39 | 390 | 50 | 19.500,00 |
 | **Total** | | | **2.496** | | **124.800,00** |
 
-Tabela 12 — Contrapartida em horas de trabalho dos sócios (9 meses ≈ 39 semanas). Os cinco notebooks dos sócios também são usados no projeto, sem valoração.
+Tabela 13 — Contrapartida em horas de trabalho dos sócios (9 meses ≈ 39 semanas). Os cinco notebooks dos sócios também são usados no projeto, sem valoração.
 
 | 9 \- Informações sobre a empresa |
 | :---- |
 
 **a) Informações comerciais e administrativas.** Dirija Tecnologia Ltda., empresa a constituir, como permitido na Fase 1 do PIPE, depois da aprovação do mérito. O nome é provisório. Sócios: Alexsandro de Souza Campos (administrador, com poderes de representação), Matheus Silva Portes de Lima, Matheus Machado Alfradique, Ana Luisa Oliveira da Silva e Gabriel Marchesano. A divisão das quotas será definida no contrato social. Endereço previsto: [endereço fictício a definir], São Paulo/SP. Não há empregados; os cinco sócios trabalham no projeto. A empresa não está incubada e não tem unidades em outros estados.
 
-A criação da empresa se justifica pela abertura do mercado de instrução prática a autônomos, descrita na seção 4. O desenvolvimento começou como trabalho acadêmico no curso de Sistemas de Informação. As ações já realizadas são o teste de protótipo com 6 alunos, o MVP com 63 testes automatizados e a pesquisa de concorrentes e de patentes desta proposta.
+A criação da empresa se justifica pela abertura do mercado de instrução prática a autônomos, descrita na seção 4. O desenvolvimento começou como trabalho acadêmico no curso de Sistemas de Informação. As ações já realizadas são o teste de protótipo com 6 alunos, o MVP com os perfis de aluno, instrutor e administrador e 135 testes automatizados, e a pesquisa de concorrentes e de patentes desta proposta.
 
 **b) Informações sobre atividades da empresa em P&D.** A atividade de P&D da empresa é este projeto. O acervo atual é o código-fonte do MVP (repositório Git da equipe, ainda sem registro) e os resultados do teste de protótipo. Não há patentes. A metodologia de proteção prevê: código em repositório com acesso restrito aos sócios; termo de confidencialidade e de cessão de direitos assinado por todos os sócios antes do início do projeto; registro do programa de computador e pedido de marca no INPI (seção 5). A empresa se compromete a garantir as 24 horas semanais do PqR e as 10 horas semanais de cada colaborador durante os 9 meses.
 
-**c) Contrapartida e busca de outros fundos.** A contrapartida está na Tabela 12: 2.496 horas de trabalho dos sócios, equivalentes a R$ 124.800,00, mais o uso dos equipamentos pessoais. Não há propostas equivalentes ou complementares submetidas a outras agências. A equipe pretende se inscrever em programas de pré-incubação da universidade durante a Fase 1.
+**c) Contrapartida e busca de outros fundos.** A contrapartida está na Tabela 13: 2.496 horas de trabalho dos sócios, equivalentes a R$ 124.800,00, mais o uso dos equipamentos pessoais. Não há propostas equivalentes ou complementares submetidas a outras agências. A equipe pretende se inscrever em programas de pré-incubação da universidade durante a Fase 1.
 
-**d) Infraestrutura existente.** Cinco notebooks pessoais dos sócios, usados para desenvolvimento; repositório Git com 63 testes automatizados; ambiente de desenvolvimento com .NET 8 e ferramentas gratuitas. Não há instalações físicas próprias: a equipe trabalha de forma remota e nos espaços da universidade. As telas do MVP estão na Figura 1.
+**d) Infraestrutura existente.** Cinco notebooks pessoais dos sócios, usados para desenvolvimento; repositório Git com 135 testes automatizados; ambiente de desenvolvimento com .NET 8 e ferramentas gratuitas. Não há instalações físicas próprias: a equipe trabalha de forma remota e nos espaços da universidade. As telas do MVP estão na Figura 1.
 
 | 10 \- Descrição da equipe |
 | :---- |
@@ -306,7 +319,7 @@ A criação da empresa se justifica pela abertura do mercado de instrução prá
 | Alexsandro de Souza Campos — Pesquisador Responsável (24 h/semana) | Coordenação técnica e administrativa; arquitetura e modelo de dados; aspectos jurídicos e de propriedade intelectual. Desafio: manter as regras de reserva corretas na migração para PostgreSQL e sob carga. | A1 (migração e base sintética), A5 (testes de carga, com Matheus M. Alfradique), A7 (consolidação, INPI, relatório final) | Meses 1 a 9 |
 | Matheus Silva Portes de Lima — Colaborador, backend: busca (10 h/semana) | Experimentos de busca espacial. Desafio: atingir p95 < 300 ms com 10 mil instrutores, sem omissões nem inclusões indevidas, escolhendo a estratégia de índice com base em medições. | A2 (busca geoespacial) e apoio a A4 (API de busca usada pela interface) | Meses 2 a 5 |
 | Matheus Machado Alfradique — Colaborador, backend: reserva e carga (10 h/semana) | Experimentos de reserva concorrente e testes de carga. Desafio: zero reservas duplicadas com até 500 usuários virtuais, com a menor latência e taxa de rejeição entre as três estratégias. | A3 (reserva concorrente), A5 (testes de carga) | Meses 3 a 7 |
-| Ana Luisa Oliveira da Silva — Colaboradora, frontend e UX (10 h/semana) | Interface mobile e painel do instrutor; condução dos testes de usabilidade. Desafio: atingir ≥ 80% de sucesso nas tarefas e SUS ≥ 70. | A4 (interface e painel), A6 (usabilidade) | Meses 3 a 9 |
+| Ana Luisa Oliveira da Silva — Colaboradora, frontend e UX (10 h/semana) | Interface mobile e agenda do instrutor; condução dos testes de usabilidade. Desafio: atingir ≥ 80% de sucesso nas tarefas e SUS ≥ 70. | A4 (interface e agenda do instrutor), A6 (usabilidade) | Meses 3 a 9 |
 | Gabriel Marchesano — Colaborador, negócios e mercado (10 h/semana) | Validação das premissas do modelo de negócio; recrutamento de participantes. Desafio: medir a aceitação da taxa de 15% e o número de aulas por aluno. | A6 (entrevistas e recrutamento), A7 (apoio jurídico e de marca), revisão da seção 7 | Meses 6 a 9 |
 | [Nome a definir] — Consultor jurídico (40 h no total) | Adequação jurídica da operação. Desafio: definir termos de uso, política de privacidade (LGPD) e contrato com o instrutor compatíveis com a Resolução CONTRAN nº 1.020/2025 e avaliar o efeito da ADI 7978. | A7 (consultoria jurídica) | Meses 7 a 9 |
 
@@ -320,7 +333,7 @@ A criação da empresa se justifica pela abertura do mercado de instrução prá
 | 1 | A1. Modelo de dados e migração para PostgreSQL/PostGIS | Alexsandro | Serviço de terceiros: nuvem (meses 1–2) | R\$ 1.400 | X | X |  |  |  |  |  |  |  |  |  |  |
 | 2 | A2. Busca geoespacial: comparação de estratégias | Matheus S. P. de Lima | Serviço de terceiros: nuvem (meses 3–4) | R\$ 1.400 |  | X | X | X |  |  |  |  |  |  |  |  |
 | 3 | A3. Reserva concorrente: comparação de estratégias | Matheus M. Alfradique | Serviço de terceiros: nuvem (mês 5) | R\$ 700 |  |  | X | X | X |  |  |  |  |  |  |  |
-| 4 | A4. Interface e painel do instrutor | Ana Luisa | Material permanente: smartphones | R\$ 7.200 |  |  | X | X | X | X | X |  |  |  |  |  |
+| 4 | A4. Interface e agenda do instrutor | Ana Luisa | Material permanente: smartphones | R\$ 7.200 |  |  | X | X | X | X | X |  |  |  |  |  |
 | 5 | A5. Testes de carga em nuvem | Matheus M. Alfradique / Alexsandro | Serviço de terceiros: nuvem (meses 6–7) e testes de carga | R\$ 3.400 |  |  |  |  |  | X | X |  |  |  |  |  |
 | 6 | A6. Usabilidade e validação de mercado | Ana Luisa / Gabriel | Serviço de terceiros: avaliação heurística e nuvem (mês 8); material de consumo: linhas de dados | R\$ 7.050 |  |  |  |  |  | X | X | X | X |  |  |  |
 | n | A7. Consolidação, aspectos jurídicos e PI | Alexsandro / Gabriel / Consultor jurídico | Serviço de terceiros: consultoria jurídica e nuvem (mês 9) | R\$ 10.700 |  |  |  |  |  |  | X | X | X |  |  |  |
@@ -375,7 +388,7 @@ SUPREMO TRIBUNAL FEDERAL (Brasil). **Confederação do comércio contesta flexib
 
 **b) Patentes e outros documentos de Propriedade Intelectual**
 
-Documentos encontrados na busca da Tabela 5 (Google Patents, consulta em 1 nov. 2026). Nenhum tem família de patentes no Brasil, e portanto nenhum impede a operação no país (critério i). Os documentos 1 e 2 mostram interesse de outros inventores em aplicativos de agendamento de aulas de direção com instrutores (critério ii).
+Documentos encontrados na busca da Tabela 6 (Google Patents, consulta em 1 nov. 2026). Nenhum tem família de patentes no Brasil, e portanto nenhum impede a operação no país (critério i). Os documentos 1 e 2 mostram interesse de outros inventores em aplicativos de agendamento de aulas de direção com instrutores (critério ii).
 
 1. PARAJULI, K.; DORANGA, T. **Driver training method**. Depositante: Krishna Parajuli. CA3179758A1. Depósito: 24 out. 2022. Publicação: 20 abr. 2024. Situação: pedido pendente (Canadá). Disponível em: https://patents.google.com/patent/CA3179758A1. Acesso em: 1 nov. 2026.
 2. GANDY, J. E. **Method for driving instruction for ride-sharing solution**. Depositante: Jarvis Earl Gandy. US20260220571A1. Depósito: 29 jan. 2026. Publicação: 30 jul. 2026. Situação: pedido pendente (Estados Unidos). Disponível em: https://patents.google.com/patent/US20260220571A1. Acesso em: 1 nov. 2026.
