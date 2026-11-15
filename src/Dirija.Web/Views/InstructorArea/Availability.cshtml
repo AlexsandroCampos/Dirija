@@ -8,7 +8,7 @@
 <p class="text-muted-dj small">Marque os dias em que dá aula e até dois períodos por dia. Cada aula tem 50 minutos e começa em hora cheia. Os horários dos próximos 60 dias são criados a partir daqui; para exceções (exame médico, folga), use <a asp-action="TimeOff">Bloqueios</a>.</p>
 
 <form asp-action="Availability" method="post">
-    <div asp-validation-summary="All" class="alert alert-danger py-2" role="alert"></div>
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
     <div class="d-grid gap-2 mb-3">
         @for (var i = 0; i < Model.Days.Count; i++)
         {

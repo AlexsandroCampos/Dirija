@@ -19,12 +19,12 @@
 
         <div class="mb-3">
             <label asp-for="Email" class="form-label"></label>
-            <input asp-for="Email" class="form-control form-control-lg" autocomplete="username" inputmode="email" />
+            <input asp-for="Email" class="form-control form-control-lg" autocomplete="username" inputmode="email" maxlength="200" />
             <span asp-validation-for="Email" class="text-danger small"></span>
         </div>
         <div class="mb-3">
             <label asp-for="Password" class="form-label"></label>
-            <input asp-for="Password" class="form-control form-control-lg" autocomplete="current-password" />
+            <input asp-for="Password" class="form-control form-control-lg" autocomplete="current-password" maxlength="100" />
             <span asp-validation-for="Password" class="text-danger small"></span>
         </div>
         <button type="submit" class="btn btn-accent btn-lg w-100">Entrar</button>

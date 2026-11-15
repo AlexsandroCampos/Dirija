@@ -16,7 +16,9 @@ public record InstructorProfileInput(
     string? Vehicle,
     bool HasDualControl,
     string? MeetingPoint,
-    string? Bio);
+    string? Bio,
+    string? Cpf,
+    DateOnly? BirthDate);
 
 public enum ProfileError
 {
@@ -48,18 +50,27 @@ public class InstructorProfileService(
     public const decimal MinPrice = 30m, MaxPrice = 500m;
     public const double MinRadiusKm = 1, MaxRadiusKm = 30;
     public const int MinReasonLength = 10, MaxReasonLength = 300;
+    public const int MinCredentialDigits = 5, MaxCredentialDigits = 15;
+    /// <summary>Minimum age of a traffic instructor (Lei nº 12.302/2010, art. 4º). Confirm it was not changed by Res. CONTRAN 1.020/2025.</summary>
+    public const int MinAge = 21;
 
     /// <summary>Approximate bounding box of the São Paulo municipality (meeting points must be inside it).</summary>
     public const double MinLat = -24.01, MaxLat = -23.35, MinLng = -46.83, MaxLng = -46.36;
 
     public Task<Instructor?> GetForUserAsync(int userId) => instructors.GetByUserIdAsync(userId);
 
-    public static IReadOnlyDictionary<string, string> Validate(InstructorProfileInput input)
+    public static IReadOnlyDictionary<string, string> Validate(InstructorProfileInput input, DateOnly today)
     {
         var e = new Dictionary<string, string>();
         var credential = (input.DetranCredential ?? "").Trim();
-        if (credential.Length is < 4 or > 40 || !credential.All(c => char.IsLetterOrDigit(c) || c is '-' or '.' or '/' or ' '))
-            e[nameof(input.DetranCredential)] = "Informe o número da sua credencial de instrutor (4 a 40 caracteres).";
+        if (credential.Length is < MinCredentialDigits or > MaxCredentialDigits || !credential.All(char.IsAsciiDigit))
+            e[nameof(input.DetranCredential)] = $"Informe só os números da sua credencial ({MinCredentialDigits} a {MaxCredentialDigits} dígitos).";
+        if (!Documents.IsValidCpf(input.Cpf))
+            e[nameof(input.Cpf)] = "CPF inválido.";
+        if (input.BirthDate is not { } birth || birth > today || Documents.AgeOn(birth, today) > 100)
+            e[nameof(input.BirthDate)] = "Informe sua data de nascimento.";
+        else if (Documents.AgeOn(birth, today) < MinAge)
+            e[nameof(input.BirthDate)] = $"É preciso ter pelo menos {MinAge} anos para ser instrutor.";
         if ((input.Categories & (LicenseCategory.A | LicenseCategory.B)) == LicenseCategory.None)
             e[nameof(input.Categories)] = "Escolha pelo menos uma categoria.";
         if (input.PricePerLesson is < MinPrice or > MaxPrice)
@@ -87,8 +98,9 @@ public class InstructorProfileService(
         if (user.Role != UserRole.Instructor) return new ProfileResult(ProfileError.NotInstructor);
         if (await instructors.GetByUserIdAsync(userId) is not null) return new ProfileResult(ProfileError.AlreadyExists);
 
-        var errors = Validate(input);
+        var errors = Validate(input, Today);
         if (errors.Count > 0) return new ProfileResult(ProfileError.Invalid, Errors: errors);
+        if (await CpfTakenAsync(input.Cpf, ignoreInstructorId: null)) return CpfTaken();
 
         var instructor = new Instructor
         {
@@ -102,11 +114,20 @@ public class InstructorProfileService(
         }
         catch (UniqueConstraintException)
         {
+            // Same account submitting twice, or the same CPF registered at the same moment.
             unitOfWork.DiscardChanges();
-            return new ProfileResult(ProfileError.AlreadyExists);
+            return await CpfTakenAsync(input.Cpf, null) ? CpfTaken() : new ProfileResult(ProfileError.AlreadyExists);
         }
         return new ProfileResult(ProfileError.None, instructor);
     }
+
+    private DateOnly Today => DateOnly.FromDateTime(Time.SaoPauloTime.Today(clock.UtcNow));
+
+    private async Task<bool> CpfTakenAsync(string? cpf, int? ignoreInstructorId) =>
+        await instructors.GetByCpfAsync(Documents.OnlyDigits(cpf)) is { } other && other.Id != ignoreInstructorId;
+
+    private static ProfileResult CpfTaken() => new(ProfileError.Invalid,
+        Errors: new Dictionary<string, string> { [nameof(InstructorProfileInput.Cpf)] = "Já existe um instrutor cadastrado com este CPF." });
 
     /// <summary>
     /// Saves edits. A rejected registration goes back to review; an approved one goes back to review only when the
@@ -117,13 +138,17 @@ public class InstructorProfileService(
         var instructor = await instructors.GetByUserIdAsync(userId);
         if (instructor is null) return new ProfileResult(ProfileError.NotFound);
 
-        var errors = Validate(input);
+        var errors = Validate(input, Today);
         if (errors.Count > 0) return new ProfileResult(ProfileError.Invalid, instructor, errors);
+        if (await CpfTakenAsync(input.Cpf, instructor.Id)) return CpfTaken() with { Instructor = instructor };
 
-        var credentialChanged = !string.Equals(instructor.DetranCredential, (input.DetranCredential ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
-        var categoriesChanged = instructor.Categories != input.Categories;
+        // Identity data (credential, categories, CPF, birth date) needs a new review; the rest does not.
+        var identityChanged = instructor.DetranCredential != (input.DetranCredential ?? "").Trim() ||
+                              instructor.Categories != input.Categories ||
+                              instructor.Cpf != Documents.OnlyDigits(input.Cpf) ||
+                              instructor.BirthDate != input.BirthDate;
         var backToReview = instructor.Status == InstructorStatus.Rejected ||
-                           (instructor.Status == InstructorStatus.Approved && (credentialChanged || categoriesChanged));
+                           (instructor.Status == InstructorStatus.Approved && identityChanged);
 
         Apply(instructor, input);
         if (backToReview)
@@ -132,7 +157,15 @@ public class InstructorProfileService(
             instructor.RejectionReason = null;
             instructor.SubmittedAt = clock.UtcNow;
         }
-        await unitOfWork.SaveChangesAsync();
+        try
+        {
+            await unitOfWork.SaveChangesAsync();
+        }
+        catch (UniqueConstraintException)
+        {
+            unitOfWork.DiscardChanges();
+            return CpfTaken();
+        }
         return new ProfileResult(ProfileError.None, instructor, BackToReview: backToReview);
     }
 
@@ -180,5 +213,7 @@ public class InstructorProfileService(
         i.HasDualControl = input.HasDualControl;
         i.MeetingPoint = input.MeetingPoint!.Trim();
         i.Bio = (input.Bio ?? "").Trim();
+        i.Cpf = Documents.OnlyDigits(input.Cpf);
+        i.BirthDate = input.BirthDate;
     }
 }

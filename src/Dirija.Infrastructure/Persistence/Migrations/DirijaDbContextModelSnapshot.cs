@@ -109,8 +109,15 @@ namespace Dirija.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Categories")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Cpf")
+                        .HasMaxLength(11)
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("DetranCredential")
                         .IsRequired()
@@ -191,6 +198,9 @@ namespace Dirija.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Cpf")
+                        .IsUnique();
 
                     b.HasIndex("UserId")
                         .IsUnique();

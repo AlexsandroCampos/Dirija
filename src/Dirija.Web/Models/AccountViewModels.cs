@@ -22,6 +22,7 @@ public class RegisterViewModel
     public string Email { get; set; } = "";
 
     [Required(ErrorMessage = "Informe seu telefone.")]
+    [StringLength(20, ErrorMessage = "Telefone inválido.")]
     [Display(Name = "Telefone com DDD")]
     public string Phone { get; set; } = "";
 
@@ -29,6 +30,7 @@ public class RegisterViewModel
     public string? Neighborhood { get; set; }
 
     [Required(ErrorMessage = "Crie uma senha.")]
+    [StringLength(100, ErrorMessage = "Máximo de 100 caracteres.")]
     [DataType(DataType.Password)]
     [Display(Name = "Senha")]
     public string Password { get; set; } = "";
@@ -39,7 +41,7 @@ public class RegisterViewModel
     [Display(Name = "Repita a senha")]
     public string ConfirmPassword { get; set; } = "";
 
-    [Range(typeof(bool), "true", "true", ErrorMessage = "É preciso concordar para criar a conta.")]
+    /// <summary>Checked on the server in the controller: a [Range] on a bool breaks jQuery client validation.</summary>
     public bool AcceptTerms { get; set; }
 
     public UserRole ParsedRole => Role == Roles.Instructor ? UserRole.Instructor : UserRole.Student;
@@ -88,6 +90,12 @@ public class InstructorProfileFormModel
     [Display(Name = "Número da credencial de instrutor")]
     public string? DetranCredential { get; set; }
 
+    [Display(Name = "CPF")]
+    public string? Cpf { get; set; }
+
+    [Display(Name = "Data de nascimento")]
+    public DateTime? BirthDate { get; set; }
+
     public bool CategoryA { get; set; }
     public bool CategoryB { get; set; } = true;
 
@@ -120,7 +128,8 @@ public class InstructorProfileFormModel
         DetranCredential,
         (CategoryA ? LicenseCategory.A : LicenseCategory.None) | (CategoryB ? LicenseCategory.B : LicenseCategory.None),
         PricePerLesson ?? 0, Neighborhood, ParseCoordinate(Latitude), ParseCoordinate(Longitude), ServiceRadiusKm,
-        Vehicle, HasDualControl, MeetingPoint, Bio);
+        Vehicle, HasDualControl, MeetingPoint, Bio, Cpf,
+        BirthDate is { } b ? DateOnly.FromDateTime(b) : null);
 
     private static double ParseCoordinate(string? value) =>
         double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0;
@@ -128,6 +137,8 @@ public class InstructorProfileFormModel
     public static InstructorProfileFormModel From(Instructor i) => new()
     {
         DetranCredential = i.DetranCredential,
+        Cpf = i.Cpf is { Length: 11 } c ? $"{c[..3]}.{c[3..6]}.{c[6..9]}-{c[9..]}" : i.Cpf,
+        BirthDate = i.BirthDate?.ToDateTime(TimeOnly.MinValue),
         CategoryA = i.Categories.HasFlag(LicenseCategory.A),
         CategoryB = i.Categories.HasFlag(LicenseCategory.B),
         PricePerLesson = i.PricePerLesson,

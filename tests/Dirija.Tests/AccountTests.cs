@@ -166,8 +166,13 @@ public class InstructorProfileTests : IAsyncLifetime
     public async Task InitializeAsync() => _f = await DomainFixture.CreateAsync();
     public async Task DisposeAsync() => await _f.DisposeAsync();
 
-    private static InstructorProfileInput ValidInput(string credential = "SP-777001", LicenseCategory cats = LicenseCategory.B) => new(
-        credential, cats, 95m, "Lapa", -23.5270, -46.7040, 8, "Onix 2022", true, "Estação Lapa (CPTM)", "Aulas com calma.");
+    // Widely published example CPFs with valid check digits (used in documentation, not tied to this project).
+    private const string Cpf1 = "529.982.247-25";
+    private const string Cpf2 = "111.444.777-35";
+    private static readonly DateOnly Adult = new(1990, 5, 10);
+
+    private static InstructorProfileInput ValidInput(string credential = "777001", LicenseCategory cats = LicenseCategory.B, string cpf = Cpf1) => new(
+        credential, cats, 95m, "Lapa", -23.5270, -46.7040, 8, "Onix 2022", true, "Estação Lapa (CPTM)", "Aulas com calma.", cpf, Adult);
 
     private async Task<int> NewInstructorUserAsync(string email = "novo.instrutor@dirija.com")
     {
@@ -218,7 +223,7 @@ public class InstructorProfileTests : IAsyncLifetime
         Assert.True(rejected.Success);
         Assert.Equal(InstructorStatus.Rejected, rejected.Instructor!.Status);
 
-        var resubmitted = await _f.Profiles.UpdateAsync(userId, ValidInput("SP-777002"));
+        var resubmitted = await _f.Profiles.UpdateAsync(userId, ValidInput("777002"));
         Assert.True(resubmitted.BackToReview);
         Assert.Equal(InstructorStatus.Pending, resubmitted.Instructor!.Status);
         Assert.Null(resubmitted.Instructor.RejectionReason);
@@ -259,6 +264,68 @@ public class InstructorProfileTests : IAsyncLifetime
         Assert.Contains("PricePerLesson", result.Errors.Keys);
         Assert.Contains("DetranCredential", result.Errors.Keys);
         Assert.Contains("Neighborhood", result.Errors.Keys);
+    }
+
+    [Theory]
+    [InlineData("529.982.247-24")] // wrong check digit
+    [InlineData("111.111.111-11")] // repeated digits
+    [InlineData("1234567")]        // too short
+    public async Task Submit_InvalidCpf_IsRejected(string cpf)
+    {
+        var result = await _f.Profiles.SubmitAsync(await NewInstructorUserAsync(), ValidInput(cpf: cpf));
+
+        Assert.Equal(ProfileError.Invalid, result.Error);
+        Assert.Contains("Cpf", result.Errors!.Keys);
+    }
+
+    [Fact]
+    public async Task Submit_CpfAlreadyUsedByAnotherInstructor_IsRejected()
+    {
+        Assert.True((await _f.Profiles.SubmitAsync(await NewInstructorUserAsync("a@dirija.com"), ValidInput(cpf: Cpf1))).Success);
+
+        // Same CPF, typed without punctuation.
+        var second = await _f.Profiles.SubmitAsync(await NewInstructorUserAsync("b@dirija.com"), ValidInput(cpf: "52998224725"));
+
+        Assert.Equal(ProfileError.Invalid, second.Error);
+        Assert.Contains("Cpf", second.Errors!.Keys);
+        Assert.True((await _f.Profiles.SubmitAsync(await NewInstructorUserAsync("c@dirija.com"), ValidInput(cpf: Cpf2))).Success);
+    }
+
+    [Fact]
+    public async Task Submit_StoresCpfAsDigits_AndRequiresMinimumAge()
+    {
+        var userId = await NewInstructorUserAsync();
+        var young = ValidInput() with { BirthDate = new DateOnly(2010, 1, 1) };
+        var tooYoung = await _f.Profiles.SubmitAsync(userId, young);
+        Assert.Contains("BirthDate", tooYoung.Errors!.Keys);
+        Assert.Contains("BirthDate", (await _f.Profiles.SubmitAsync(userId, ValidInput() with { BirthDate = null })).Errors!.Keys);
+
+        var ok = await _f.Profiles.SubmitAsync(userId, ValidInput());
+        Assert.Equal("52998224725", ok.Instructor!.Cpf);
+        Assert.Equal("***.982.247-**", Documents.MaskCpf(ok.Instructor.Cpf));
+    }
+
+    [Theory]
+    [InlineData("SP-777001")] // letters and punctuation
+    [InlineData("1234")]      // too short
+    [InlineData("1234567890123456")] // too long
+    public async Task Submit_CredentialMustBeDigitsOfAllowedLength(string credential)
+    {
+        var result = await _f.Profiles.SubmitAsync(await NewInstructorUserAsync(), ValidInput(credential));
+
+        Assert.Contains("DetranCredential", result.Errors!.Keys);
+    }
+
+    [Fact]
+    public async Task Approved_ChangingCpf_GoesBackToReview()
+    {
+        var userId = await NewInstructorUserAsync();
+        var instructor = (await _f.Profiles.SubmitAsync(userId, ValidInput())).Instructor!;
+        await _f.Profiles.ApproveAsync(await AdminIdAsync(), instructor.Id);
+
+        var changed = await _f.Profiles.UpdateAsync(userId, ValidInput(cpf: Cpf2));
+
+        Assert.True(changed.BackToReview);
     }
 
     [Fact]

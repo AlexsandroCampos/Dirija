@@ -118,7 +118,11 @@ public class Instructor
     public int? ReviewedByUserId { get; set; }
     /// <summary>Fictional demo instructor: gets a generated sample agenda instead of a weekly availability.</summary>
     public bool IsDemo { get; set; }
+    /// <summary>Credential number, digits only.</summary>
     public string DetranCredential { get; set; } = "";
+    /// <summary>CPF, 11 digits without punctuation. Null for the fictional demo instructors. Unique.</summary>
+    public string? Cpf { get; set; }
+    public DateOnly? BirthDate { get; set; }
     public string MeetingPoint { get; set; } = "";
     public int LessonMinutes { get; init; } = 50;
 

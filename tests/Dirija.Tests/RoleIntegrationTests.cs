@@ -95,6 +95,19 @@ public class RoleIntegrationTests : IClassFixture<DirijaWebFactory>
     }
 
     [Fact]
+    public async Task SignUp_WithoutAcceptingTerms_IsRefused()
+    {
+        var client = Http.NewClient(_factory);
+        var fields = SignUp(Roles.Student, "sem.termos@dirija.com");
+        fields.Remove("AcceptTerms");
+
+        var res = await Http.PostAsync(client, "/conta/criar", "/conta/criar", fields);
+
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Contains("É preciso concordar", await res.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task SignUp_CannotCreateAnAdmin()
     {
         var client = Http.NewClient(_factory);
@@ -117,7 +130,8 @@ public class RoleIntegrationTests : IClassFixture<DirijaWebFactory>
 
         var step2 = await Http.PostAsync(client, "/instrutor/cadastro", "/instrutor/cadastro", new()
         {
-            ["Form.DetranCredential"] = "SP-990011", ["Form.CategoryB"] = "true", ["Form.PricePerLesson"] = "95",
+            ["Form.DetranCredential"] = "990011", ["Form.Cpf"] = "111.444.777-35", ["Form.BirthDate"] = "1988-03-15",
+            ["Form.CategoryB"] = "true", ["Form.PricePerLesson"] = "95",
             ["Form.Neighborhood"] = "Lapa", ["Form.Latitude"] = "-23.527000", ["Form.Longitude"] = "-46.704000",
             ["Form.ServiceRadiusKm"] = "8", ["Form.Vehicle"] = "Onix 2022", ["Form.HasDualControl"] = "true",
             ["Form.MeetingPoint"] = "Estação Lapa (CPTM)", ["Form.Bio"] = "Aulas com calma."
@@ -127,8 +141,10 @@ public class RoleIntegrationTests : IClassFixture<DirijaWebFactory>
 
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<DirijaDbContext>();
-        var saved = await db.Instructors.SingleAsync(i => i.DetranCredential == "SP-990011");
+        var saved = await db.Instructors.SingleAsync(i => i.DetranCredential == "990011");
         Assert.Equal(InstructorStatus.Pending, saved.Status);
+        Assert.Equal("11144477735", saved.Cpf);
+        Assert.Equal(new DateOnly(1988, 3, 15), saved.BirthDate);
         Assert.Equal(-23.527, saved.Latitude, 3); // parsed with the invariant culture despite the pt-BR request culture
     }
 
@@ -309,6 +325,8 @@ public class MigrationTests
                 Assert.True((await db.Slots.SingleAsync()).IsActive);
                 Assert.Equal(CanceledBy.Student, (await db.Bookings.SingleAsync()).CanceledBy);
                 Assert.Equal("antigo@dirija.com", (await db.Users.SingleAsync()).Email);
+                Assert.Equal("1", instructors[0].DetranCredential); // "SP-1" became digits only
+                Assert.All(instructors, i => Assert.Null(i.Cpf));
             }
         }
         finally

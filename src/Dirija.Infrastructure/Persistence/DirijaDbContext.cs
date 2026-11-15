@@ -44,6 +44,9 @@ public class DirijaDbContext(DbContextOptions<DirijaDbContext> options) : DbCont
             e.Property(x => x.Vehicle).HasMaxLength(200);
             e.Property(x => x.MeetingPoint).HasMaxLength(200);
             e.Property(x => x.DetranCredential).HasMaxLength(40);
+            e.Property(x => x.Cpf).HasMaxLength(11);
+            // NULLs (demo instructors) do not collide in a unique index on SQLite or PostgreSQL.
+            e.HasIndex(x => x.Cpf).IsUnique();
             e.Property(x => x.PhotoUrl).HasMaxLength(500);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.RejectionReason).HasMaxLength(300);

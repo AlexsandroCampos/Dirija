@@ -67,6 +67,7 @@ public interface IInstructorRepository
     void Add(Instructor instructor);
     Task<Instructor?> GetByIdAsync(int id);
     Task<Instructor?> GetByUserIdAsync(int userId);
+    Task<Instructor?> GetByCpfAsync(string cpfDigits);
     Task<IReadOnlyList<Instructor>> GetByIdsAsync(IEnumerable<int> ids);
     /// <summary>Approved instructors inside the bounding box that match the filters.</summary>
     Task<IReadOnlyList<Instructor>> FindApprovedCandidatesAsync(InstructorCandidateFilter filter);

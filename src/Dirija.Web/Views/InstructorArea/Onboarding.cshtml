@@ -24,7 +24,7 @@ else
     <partial name="_StatusBanner" model="Model.Existing" />
     @if (Model.Existing!.Status == InstructorStatus.Approved)
     {
-        <p class="small text-muted-dj">Mudar o número da credencial ou as categorias envia o cadastro para uma nova análise. Preço, veículo, ponto de encontro e descrição podem ser mudados à vontade.</p>
+        <p class="small text-muted-dj">Mudar CPF, data de nascimento, número da credencial ou categorias envia o cadastro para uma nova análise. Preço, veículo, ponto de encontro e descrição podem ser mudados à vontade.</p>
     }
 }
 
@@ -32,11 +32,27 @@ else
     <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
 
     <section class="card-dj p-3 mb-3">
-        <h2 class="section-title">Credencial e categorias</h2>
+        <h2 class="section-title">Identificação e categorias</h2>
+        <p class="small text-muted-dj">CPF e data de nascimento servem só para a equipe conferir o cadastro; não aparecem para os alunos.</p>
+        <div class="row g-3 mb-3">
+            <div class="col-12 col-sm-6">
+                <label asp-for="Form.Cpf" class="form-label"></label>
+                <input asp-for="Form.Cpf" class="form-control" autocomplete="off" inputmode="numeric" maxlength="14" data-mask="cpf" placeholder="000.000.000-00" />
+                <span asp-validation-for="Form.Cpf" class="text-danger small"></span>
+            </div>
+            <div class="col-12 col-sm-6">
+                <label asp-for="Form.BirthDate" class="form-label"></label>
+                <input name="Form.BirthDate" id="Form_BirthDate" type="date" class="form-control" value="@f.BirthDate?.ToString("yyyy-MM-dd")"
+                       max="@DateTime.Today.AddYears(-InstructorProfileService.MinAge).ToString("yyyy-MM-dd")" min="@DateTime.Today.AddYears(-100).ToString("yyyy-MM-dd")" />
+                <div class="form-text">É preciso ter pelo menos @InstructorProfileService.MinAge anos.</div>
+                @Html.ValidationMessage("Form.BirthDate", new { @class = "text-danger small" })
+            </div>
+        </div>
         <div class="mb-3">
             <label asp-for="Form.DetranCredential" class="form-label"></label>
-            <input asp-for="Form.DetranCredential" class="form-control" autocomplete="off" />
-            <div class="form-text">O número que aparece na sua credencial de instrutor de trânsito.</div>
+            <input asp-for="Form.DetranCredential" class="form-control" autocomplete="off" inputmode="numeric" pattern="[0-9]*"
+                   maxlength="@InstructorProfileService.MaxCredentialDigits" data-mask="digits" />
+            <div class="form-text">Só os números da sua credencial de instrutor de trânsito (@InstructorProfileService.MinCredentialDigits a @InstructorProfileService.MaxCredentialDigits dígitos).</div>
             <span asp-validation-for="Form.DetranCredential" class="text-danger small"></span>
         </div>
         <fieldset class="mb-1">
@@ -68,7 +84,7 @@ else
             </div>
             <div class="col-12 col-sm-6">
                 <label asp-for="Form.Vehicle" class="form-label"></label>
-                <input asp-for="Form.Vehicle" class="form-control" placeholder="Ex.: Chevrolet Onix 2022" />
+                <input asp-for="Form.Vehicle" class="form-control" maxlength="200" placeholder="Ex.: Chevrolet Onix 2022" />
                 <span asp-validation-for="Form.Vehicle" class="text-danger small"></span>
             </div>
         </div>
@@ -109,7 +125,7 @@ else
         </div>
         <div class="mt-3">
             <label asp-for="Form.MeetingPoint" class="form-label"></label>
-            <input asp-for="Form.MeetingPoint" class="form-control" placeholder="Ex.: Estação Faria Lima, saída Rua dos Pinheiros" />
+            <input asp-for="Form.MeetingPoint" class="form-control" maxlength="200" placeholder="Ex.: Estação Faria Lima, saída Rua dos Pinheiros" />
             <span asp-validation-for="Form.MeetingPoint" class="text-danger small"></span>
         </div>
         <p class="small fw-semibold mt-3 mb-1" id="map-help">Arraste o marcador (ou toque no mapa) até o ponto de encontro.</p>

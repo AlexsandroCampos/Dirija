@@ -115,6 +115,7 @@
             if (msg && !window.confirm(msg)) e.preventDefault();
         });
     </script>
+    <script src="~/js/masks.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

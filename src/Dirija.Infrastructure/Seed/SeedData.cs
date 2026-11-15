@@ -107,7 +107,8 @@ public static class SeedData
                 // Instructors that get a demo login keep a real (weekly) agenda instead of the fictional one.
                 IsDemo = s.Name is not (CarlosName or TiagoName),
                 MeetingPoint = s.MeetingPoint, Bio = s.Bio,
-                DetranCredential = $"SP-{482000 + n * 137}",
+                // Demo instructors have no CPF: generating "valid" ones could hit a real person's number.
+                DetranCredential = $"{482000 + n * 137}",
                 Latitude = hood.Location.Latitude + (rnd.NextDouble() - 0.5) * 0.008,
                 Longitude = hood.Location.Longitude + (rnd.NextDouble() - 0.5) * 0.008,
             };

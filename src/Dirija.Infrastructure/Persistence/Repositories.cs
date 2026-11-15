@@ -70,6 +70,9 @@ public sealed class EfInstructorRepository(DirijaDbContext db) : IInstructorRepo
 
     public Task<Instructor?> GetByUserIdAsync(int userId) => db.Instructors.FirstOrDefaultAsync(i => i.UserId == userId);
 
+    public Task<Instructor?> GetByCpfAsync(string cpfDigits) =>
+        string.IsNullOrEmpty(cpfDigits) ? Task.FromResult<Instructor?>(null) : db.Instructors.FirstOrDefaultAsync(i => i.Cpf == cpfDigits);
+
     public async Task<IReadOnlyList<Instructor>> GetByIdsAsync(IEnumerable<int> ids)
     {
         var list = ids.Distinct().ToList();

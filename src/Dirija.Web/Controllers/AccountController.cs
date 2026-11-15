@@ -54,6 +54,7 @@ public class AccountController(IAuthService auth, AccountService accounts, IUser
     public async Task<IActionResult> Register(RegisterViewModel model)
     {
         if (model.Role is not (Roles.Student or Roles.Instructor)) ModelState.AddModelError(nameof(model.Role), "Escolha se você é aluno ou instrutor.");
+        if (!model.AcceptTerms) ModelState.AddModelError(nameof(model.AcceptTerms), "É preciso concordar para criar a conta.");
         if (!ModelState.IsValid) return RegisterView(model);
 
         var result = await accounts.RegisterAsync(new RegisterInput(

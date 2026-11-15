@@ -12,6 +12,10 @@ Branch `feat/instrutores-admin` (a partir da `main`, commit `db813cb`). Mesma ar
 | D4 | O instrutor vê nome e telefone do aluno só em reservas confirmadas e futuras |
 | D5 | Janela de reserva de **60 dias** e antecedência mínima de **6 horas** (referências: Calendly, padrão de 60 dias; EzLicence, 75 dias e 5 h). Valores em `appsettings.json` |
 
+## Identificação do instrutor (acrescentado depois)
+
+CPF com validação dos dígitos verificadores e único entre instrutores; data de nascimento com idade mínima de 21 anos (Lei 12.302/2010; conferir se a Res. 1.020/2025 alterou); credencial só com dígitos (5 a 15). O admin vê o CPF mascarado. Envio de documentos ficou para depois do MVP.
+
 ## Agenda do instrutor
 
 - **Disponibilidade semanal**: até duas faixas por dia da semana (ex.: seg a sex 8h–12h e 13h–18h). O sistema gera horários de 50 min a cada hora cheia dentro das faixas e mantém a janela de 60 dias preenchida.

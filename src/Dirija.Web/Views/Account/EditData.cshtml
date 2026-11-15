@@ -14,12 +14,12 @@
     </div>
     <div class="mb-3">
         <label asp-for="Name" class="form-label"></label>
-        <input asp-for="Name" class="form-control" autocomplete="name" />
+        <input asp-for="Name" class="form-control" autocomplete="name" maxlength="120" />
         <span asp-validation-for="Name" class="text-danger small"></span>
     </div>
     <div class="mb-3">
         <label asp-for="Phone" class="form-label"></label>
-        <input asp-for="Phone" class="form-control" autocomplete="tel" inputmode="tel" />
+        <input asp-for="Phone" class="form-control" autocomplete="tel" inputmode="numeric" maxlength="15" data-mask="phone" />
         <span asp-validation-for="Phone" class="text-danger small"></span>
     </div>
     @if (Model.IsStudent)
